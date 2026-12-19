@@ -877,8 +877,8 @@ const legacyOriginal = {
 
 const original = {
   to:"Ngọc Trân, Ngọc Bích, Gia Hân",
-  message:"Chúc Ngọc Trân có thật nhiều ngày vui đến mức tối về vẫn còn tủm tỉm cười. Chúc Ngọc Bích sớm đặt chân đến nơi cậu hằng mong tới. Chúc Gia Hân được reo lên “Mình làm được rồi!” vì điều đã ấp ủ bấy lâu.\n\nMong là nhiều năm nữa, tụi mình vẫn ngồi cạnh nhau, chia nhau miếng bánh cuối cùng và cười vì những chuyện chỉ cả hội mới hiểu.",
-  from:"Từ một người bạn"
+  message:"Chúc 3 ní ngày càng xinh đẹp hơn, gặp được nhiều may mắn trong công việc lẫn học tập. Mong cho 3 ní sớm thành phú bà, đi mua đồ không cần nhìn giá. Sẽ luôn luôn tích cực trong cuộc sống nhé!!!!! 🍀 🍀 🍀 💖 💖 💖",
+  from:"WuanLeee"
 };
 
 function namesOf(to) {return to.split(/[,·|]/).map(s=>s.trim()).filter(Boolean)}
@@ -914,14 +914,25 @@ function fromLink() {
   } catch { /* Báo cho người nhận khi link chưa đầy đủ. */ }
   return null;
 }
+// Update earlier copies of this greeting without resetting a chosen song or other drafts.
+function currentGreeting(data){
+  if(namesOf(data.to).join(", ")!==original.to)return data;
+  const text=data.message.normalize("NFC").trim().replace(/\s+/gu," ");
+  const firstEdition=data.from==="Từ một người bạn" && data.message.length===330 &&
+    text.startsWith("Chúc Ngọc Trân có thật nhiều ngày vui") && text.endsWith("chỉ cả hội mới hiểu.");
+  const prefix=original.message.split(" nhé!")[0];
+  const earlierDraft=text.startsWith(prefix+" và sớm có ") && / nhé!+[ 🍀💖]*$/u.test(text);
+  if(firstEdition||earlierDraft)return {...data,...original};
+  return data;
+}
 function loadCard() {
-  if(isGift()) return fromLink() || {...original};
+  if(isGift()) return currentGreeting(fromLink() || {...original});
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if(valid(saved)){
 
       if(!trackURL(saved.track))delete saved.track;
-      return saved;
+      return currentGreeting(saved);
     }
   } catch { /* Trình duyệt có thể chặn lưu trữ. */ }
   return {...original};
