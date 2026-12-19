@@ -207,15 +207,43 @@ label{display:block;margin:17px 0 7px;font-size:.95rem;font-weight:700}input,tex
   .letter .letter-seal{margin-bottom:6px}
 }
 @media(max-height:505px) and (orientation:landscape){#garland{display:none}}
+/* Keep the prelude and the animation together on browsers requiring a tap. */
+#musicCover{display:none}
+.waiting-for-music #musicCover{display:block;position:fixed;inset:0;z-index:13;touch-action:manipulation;cursor:pointer;overflow:auto}
+.waiting-for-music :is(.sound-bar,#skip,#lines,#track){visibility:hidden;pointer-events:none}
+.cover-inner{position:absolute;top:48%;left:32%;width:54%;transform:translate(-50%,-50%);text-align:center;color:var(--ink);text-shadow:0 2px 20px #fff9ee}
+#coverTitle{font:italic 400 min(7vw,12vh)/1.16 var(--serif);letter-spacing:-.04em;margin:0 0 clamp(18px,3.4vh,35px)}
+#withMusic{font-size:clamp(1rem,1.24vw,1.2rem);min-height:54px;padding:14px 27px;box-shadow:0 8px 22px #9c334e3d,inset 0 1px 0 #ffa88c;gap:.7em}
+#withMusic svg{width:1.22em;height:1.22em}
+#withoutMusic{display:block;margin:6px auto 0;padding:10px 15px;min-height:44px;font-size:.94rem;font-weight:700;color:#6e3d53;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#6e3d5366}
+#withoutMusic:hover{text-decoration-color:currentColor}
+@media(max-aspect-ratio:4/5){
+  .cover-inner{left:50%;width:96%;top:23%}
+  #coverTitle{font-size:min(12.6vw,7.5svh);margin-bottom:2.3svh}
+  #withMusic{font-size:1rem;min-height:50px;padding:12px 23px}
+  #withoutMusic{margin-top:3px;font-size:.9rem}
+}
+@media(max-height:625px) and (max-aspect-ratio:4/5){
+  .cover-inner{top:22%}
+  .cover-inner .flourish{width:65px}
+  #withMusic{min-height:46px;padding:11px 19px}
+}
+@media(max-height:430px) and (orientation:landscape){
+  .cover-inner{top:51%}
+  #coverTitle{margin-bottom:14px}
+  #withMusic{min-height:46px;padding:10px 20px}
+}
 @media(prefers-reduced-motion:no-preference){
-  body:not(.party) #music[aria-pressed=false].prompt{animation:soundCue 2.2s ease-in-out 3}
-  @keyframes soundCue{50%{background:#fff7ed;box-shadow:0 0 0 6px #fff3c36e;color:#b43655}}
+  .cover-inner{animation:showCover .54s .14s ease-out both}
+  @keyframes showCover{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
+  #withMusic{animation:musicPulse 2.2s ease-in-out infinite}
+  @keyframes musicPulse{50%{box-shadow:0 8px 23px #9c334e52,0 0 0 6px #fff8e861,inset 0 1px 0 #ffa88c}}
 }
 
 
 </style>
 </head>
-<body>
+<body class="waiting-for-music">
 <div id="world" aria-hidden="true">
   <div class="sunset"></div><div id="sun"></div>
   <canvas id="far"></canvas>
@@ -223,6 +251,17 @@ label{display:block;margin:17px 0 7px;font-size:.95rem;font-weight:700}input,tex
   <canvas id="near"></canvas>
   <canvas id="boughs"></canvas>
 </div>
+<section id="musicCover" aria-labelledby="coverTitle">
+  <div class="cover-inner">
+    <svg aria-hidden="true" class="flourish" viewBox="0 0 188 56"><path d="M1 38C27 38 57 10 64 22C74 40 44 34 66 22C85 12 93 40 96 40C103 31 121 19 111 11C103 4 95 17 95 20C93 4 77 2 78 14C80 32 108 42 125 23C134 10 147 32 135 30C125 29 136 15 150 19Q166 22 186 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    <h1 id="coverTitle">Lá thư trên mây</h1>
+    <button class="primary" type="button" id="withMusic">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M9 17V5l12-3v14M9 9l12-3"/><ellipse cx="6" cy="17.8" rx="3.3" ry="2.7"/><ellipse cx="18" cy="16" rx="3.3" ry="2.7"/></svg>
+      <span id="coverLabel" aria-live="polite">Mở thiệp cùng nhạc</span>
+    </button>
+    <button type="button" id="withoutMusic">Xem không nhạc</button>
+  </div>
+</section>
 <div class="sound-bar glass">
   <button id="music" type="button" aria-label="Bật nhạc" aria-pressed="false">
     <svg class="sound-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="on" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="off" d="M16 10L21 15M21 10L16 15"/></svg>
@@ -627,7 +666,17 @@ const INTRO=20, scene=byId("scene"), intro=byId("intro"), confetti=byId("confett
 const flight=byId('flight'), mail=byId('mail'), lid=mail.querySelector('.lid'), seal=mail.querySelector('.seal'), insert=mail.querySelector('.insert');
 let stage="intro",introAt=0,partyAt=0,shipHeight=1,letterWidth=1;
 let particles=[],rockets=[],lastTime=0,lastBurst=0,finaleUntil=0,letterFrame=0;
-let pausedAt=0,sceneTime=0;
+let pausedAt=0,sceneTime=0,waitingForMusic=true;
+let unlockTimer;
+function beginScene(){
+  if(!waitingForMusic || document.hidden)return;
+  waitingForMusic=false;
+  clearTimeout(unlockTimer);
+  introAt=performance.now();
+  document.body.classList.remove("waiting-for-music");
+  byId("coverLabel").textContent="Mở thiệp cùng nhạc";
+  paintIntro(0);
+}
 function position(el,x,y,angle,scale=1){
   el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) rotate('+angle+'deg) scale('+scale+')';
 }
@@ -685,7 +734,9 @@ function paintIntro(t){
 }
 function frame(now){
   const dt=Math.min(.055,Math.max(0,(now-lastTime)*.001));lastTime=now;
-  if(!pausedAt){
+  if(waitingForMusic){
+    if(!pausedAt){drift(now*.00055,false);paintIntro(0)}
+  }else if(!pausedAt){
     sceneTime=Math.max(0,(now-introAt)/1000);
     if(stage==="intro"&&sceneTime>=INTRO)reveal(false);
     if(stage==="intro"){
@@ -999,6 +1050,10 @@ window.addEventListener("hashchange",()=>{
   document.querySelectorAll("dialog[open]").forEach(d=>d.close());
   resetCandle();
   card = loadCard();
+  waitingForMusic=true;
+  clearTimeout(unlockTimer);
+  document.body.classList.add("waiting-for-music");
+  byId("coverLabel").textContent="Mở thiệp cùng nhạc";
   render();playIntro();startSelected();
 });
 
@@ -1124,13 +1179,14 @@ function syncPiano(){
   }
   echo=audioContext.createConvolver();echo.buffer=impulse;
   const wet=audioContext.createGain();wet.gain.value=.25;echo.connect(wet).connect(bus);
+  beginScene();
   const elapsed=stage==="intro"?(performance.now()-introAt)/1000:INTRO+(performance.now()-partyAt)/1000;
   const offset=elapsed<.3?0:elapsed>=INTRO&&elapsed<INTRO+.3?INTRO:Math.max(0,elapsed);
   lastNoteAt=offset-.076;clockOrigin=audioContext.currentTime+.038-offset;
   schedule();tick=setInterval(schedule,135);setState(true);
 }
 function setState(on,pending=false){
-  playing=on;loading=pending;if(on||!enabled)music.classList.remove("prompt");
+  playing=on;loading=pending;
   music.setAttribute("aria-pressed",String(on));
   const label=on?"Tắt nhạc":pending?"Đang tải…":"Bật nhạc";
   byId("soundLabel").textContent=label;music.setAttribute("aria-label",label);
@@ -1189,7 +1245,7 @@ function chooseExternal(url,commit=false){
   }
   el.onplaying=()=>{
     if(id!==generation)return;
-    clearTimeout(loadTimer);setState(true);
+    clearTimeout(loadTimer);beginScene();setState(true);
     if(!saved){
       saved=true;card.track=url;resetPending();
       const written=saveMusic();box.close();
@@ -1221,8 +1277,26 @@ function unlock(){
     else resumePiano()
   }
 }
-document.addEventListener("click",e=>{if(!music.contains(e.target))unlock()},true);
-document.addEventListener("keydown",e=>{if(e.key!=="Tab"&&!music.contains(e.target))unlock()},true);
+// Keep resume/play inside the trusted click, including a tap anywhere on the cover.
+byId("musicCover").addEventListener("click",e=>{
+  if(!waitingForMusic)return;
+  if(byId("withoutMusic").contains(e.target)){
+    enabled=false;stopAudio();beginScene();
+    return;
+  }
+  enabled=true;
+  byId("coverLabel").textContent="Đang mở nhạc…";
+  clearTimeout(unlockTimer);
+  unlockTimer=setTimeout(()=>{
+    if(!waitingForMusic || document.hidden)return;
+    beginScene();
+    if(!playing)notice("Nếu chưa nghe tiếng, chạm Bật nhạc để thử lại nhé.");
+  },card.track?4000:1600);
+  if(trackURL(card.track))chooseExternal(card.track);
+  else resumePiano();
+});
+document.addEventListener("click",e=>{if(!waitingForMusic&&!music.contains(e.target))unlock()},true);
+document.addEventListener("keydown",e=>{if(!waitingForMusic&&e.key!=="Tab"&&!music.contains(e.target))unlock()},true);
 music.onclick=()=>{
   if(playing||loading){enabled=false;stopAudio()}
   else startSelected()
@@ -1249,15 +1323,15 @@ box.addEventListener("close",()=>{
 });
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){
-    if(external)external.pause();
-    stopPiano();setState(false)
+    if(external){stopAudio()}else{stopPiano();setState(false)}
+    if(waitingForMusic){clearTimeout(unlockTimer);byId("coverLabel").textContent="Mở thiệp cùng nhạc"}
   }else if(enabled){
-    if(external&&card.track)chooseExternal(card.track);
+    if(trackURL(card.track))chooseExternal(card.track);
     else resumePiano()
   }
 });
-startSelected();
-setTimeout(()=>{if(enabled&&!playing&&!loading)music.classList.add("prompt")},1300)
+// Autoplay first. If it is blocked, the cover keeps the clock at zero.
+if(!document.hidden)startSelected();
 
 </script>
 </body></html>
